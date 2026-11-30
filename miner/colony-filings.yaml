@@ -10,7 +10,7 @@ description: >-
   the count with the titles and URLs behind it. A company that does not file with the
   SEC returns "unresolved", never zero: an unregistered entity and a company with no
   filings are different facts and must not collapse into the same answer.
-base_url: https://REPLACE-WITH-DEPLOYMENT-URL
+base_url: https://pierce-wide-proxy-zen.trycloudflare.com
 rate_limit_per_sec: 2
 cache_ttl_sec: 3600
 circuit_threshold: 5
