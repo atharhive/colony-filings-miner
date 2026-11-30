@@ -43,7 +43,7 @@ def rpc(method: str, params: list):
     return out["result"]
 
 
-def send(acct, to: str, data: str, gas: int = 1_200_000) -> str:
+def send(acct, to: str, data: str, gas: int = 3_000_000) -> str:
     nonce = int(rpc("eth_getTransactionCount", [acct.address, "pending"]), 16)
     base = int(rpc("eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16)
     tx = {
