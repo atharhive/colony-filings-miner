@@ -74,10 +74,15 @@ def load_key() -> str:
     return data.get("private_key") or data.get("key") or data.get("privateKey")
 
 
-def calldata(yaml_url: str, yaml_hash: bytes, fee: str, intents: list[str]) -> str:
-    selector = keccak(text="registerMiner(string,bytes32,address,uint256,string[])")[:4]
-    body = encode(["string", "bytes32", "address", "uint256", "string[]"],
-                  [yaml_url, yaml_hash, fee, MIN_PRICE_USDC, intents])
+def calldata(yaml_url: str, yaml_hash: bytes, fee: str, intents: list[str], update_id: int | None = None) -> str:
+    if update_id is None:
+        selector = keccak(text="registerMiner(string,bytes32,address,uint256,string[])")[:4]
+        body = encode(["string", "bytes32", "address", "uint256", "string[]"],
+                      [yaml_url, yaml_hash, fee, MIN_PRICE_USDC, intents])
+    else:
+        selector = keccak(text="updateMiner(uint256,string,bytes32,address,uint256,string[])")[:4]
+        body = encode(["uint256", "string", "bytes32", "address", "uint256", "string[]"],
+                      [update_id, yaml_url, yaml_hash, fee, MIN_PRICE_USDC, intents])
     return "0x" + selector.hex() + body.hex()
 
 
@@ -97,6 +102,7 @@ def main() -> int:
     ap.add_argument("--yaml-url", required=True, help="public URL of those exact bytes")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--bond-usdc", type=float, default=1.10)
+    ap.add_argument("--update", type=int, default=None, help="re-point an existing registration id")
     args = ap.parse_args()
 
     raw = Path(args.yaml).read_bytes()
@@ -110,10 +116,10 @@ def main() -> int:
     print(f"usdc       {balance_of(USDC, acct.address) / 1e6:.6f}")
     print(f"eth        {int(rpc('eth_getBalance', [acct.address, 'latest']), 16) / 1e18:.4f}")
 
-    data = calldata(args.yaml_url, bytes.fromhex(digest), fee_address, INTENTS)
+    data = calldata(args.yaml_url, bytes.fromhex(digest), fee_address, INTENTS, args.update)
 
     bond = int(args.bond_usdc * 1_000_000)
-    if not args.dry:
+    if not args.dry and args.update is None:
         if balance_of(USDC, acct.address) < bond:
             print(f"not enough USDC: need {args.bond_usdc}")
             return 1
@@ -133,7 +139,7 @@ def main() -> int:
     if args.dry:
         return 0
 
-    print("register   sending")
+    print("update     sending" if args.update else "register   sending")
     receipt = wait(send(acct, DIAMOND, data))
     print(f"register   status={receipt['status']} tx={receipt['transactionHash']}")
     for log in receipt.get("logs", []):
