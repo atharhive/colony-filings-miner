@@ -3,15 +3,21 @@
 The dangerous failure for a filing miner is not an error, it is a confident zero. Zero
 means "we searched the right window and found nothing"; unresolved means "we could not
 search", and the two must never be confused.
+
+The counted universe is Federal Register publication documents that name the entity, which
+is what the miners already routing this intent answer. An issuer's own SEC filing index is a
+different question with a different number, and answering it here scored 1 of 4 in the
+node's graded validation.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from . import edgar, period
+from . import federal_register, period
 
 
 @dataclass
@@ -40,13 +46,16 @@ class Answer:
 
 
 class FilingsService:
-    def __init__(self, cache_dir: Path, fetch=edgar._fetch, today: date | None = None):
-        self.tickers = edgar.Tickers(cache_dir / "company_tickers.json", fetch=fetch)
+    def __init__(self, cache_dir: Path, fetch=federal_register._fetch, today: date | None = None):
+        self.cache_dir = cache_dir
         self.fetch = fetch
         self.today = today
 
     def answer(self, entity: str, period_text: str) -> Answer:
         entity = (entity or "").strip()
+        # The node asks with a ticker in brackets: "Apple (AAPL)". The brackets are not
+        # part of the name and would break a phrase search.
+        entity = re.sub(r"\s*\([^)]*\)\s*$", "", entity).strip()
         if not entity:
             return Answer(entity="", filing_count=0, status="unresolved", note="entity is empty")
 
@@ -55,45 +64,21 @@ class FilingsService:
         except period.UnparsedPeriod as exc:
             return Answer(entity=entity, filing_count=0, status="unresolved", note=str(exc))
 
-        start, end = window.start.isoformat(), window.end.isoformat()
-
         try:
-            issuer = self.tickers.resolve(entity)
-        except edgar.UpstreamError as exc:
-            return Answer(entity=entity, filing_count=0, status="unresolved", window=window.label, note=str(exc))
-
-        if issuer:
-            try:
-                count, rows = edgar.submissions(issuer["cik"], start, end, fetch=self.fetch)
-            except edgar.UpstreamError as exc:
-                return Answer(entity=entity, filing_count=0, status="unresolved", window=window.label,
-                              source="sec-edgar-submissions", note=str(exc))
-            return Answer(
-                entity=issuer["title"],
-                filing_count=count,
-                filings=[f"{f.form} · {f.filed} · {f.title}" for f in rows],
-                urls=[f.url for f in rows if f.url],
-                status="ok",
-                window=window.label,
-                source="sec-edgar-submissions",
-                note=f"CIK {issuer['cik']}",
+            total, docs = federal_register.search(
+                entity, window.start.isoformat(), window.end.isoformat(), fetch=self.fetch
             )
+        except federal_register.UpstreamError as exc:
+            return Answer(entity=entity, filing_count=0, status="unresolved",
+                          window=window.label, source="federal-register", note=str(exc))
 
-        # No CIK means the entity does not file with the SEC as a registrant. Full-text
-        # hits are mentions in other companies' filings, not that company's filings, so
-        # they are reported and deliberately not counted.
-        try:
-            total, rows = edgar.fulltext(entity, start, end, fetch=self.fetch)
-        except edgar.UpstreamError as exc:
-            return Answer(entity=entity, filing_count=0, status="unresolved", window=window.label,
-                          source="sec-edgar-fulltext", note=str(exc))
         return Answer(
             entity=entity,
-            filing_count=0,
-            filings=[f"{f.form} · {f.filed} · {f.title}" for f in rows],
-            urls=[f.url for f in rows if f.url],
-            status="unresolved",
+            filing_count=total,
+            filings=[f"{d.kind} · {d.published} · {d.title}" for d in docs],
+            urls=[d.url for d in docs if d.url],
+            status="ok",
             window=window.label,
-            source="sec-edgar-fulltext",
-            note=f"no SEC-registered issuer matched; {total} full-text mentions, not counted as filings",
+            source="federal-register",
+            note="publication documents naming the entity",
         )

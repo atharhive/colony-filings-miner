@@ -34,6 +34,18 @@ _REL = re.compile(r"^(?:last|past|previous)\s+(\d{1,3})\s*(day|days|week|weeks|m
 _YEAR = re.compile(r"^(?:fy\s*)?((?:19|20)\d{2})$")
 _SINCE = re.compile(r"^(?:since|from)\s+((?:19|20)\d{2}-\d{2}-\d{2})$")
 _RANGE = re.compile(r"^((?:19|20)\d{2}-\d{2}-\d{2})\s*(?:to|until|through|-)\s*((?:19|20)\d{2}-\d{2}-\d{2})$")
+_MONTH_YEAR = re.compile(r"^([a-z]+)\s+((?:19|20)\d{2})$")
+_QUARTER = re.compile(r"^q([1-4])\s*((?:19|20)\d{2})$")
+_DAY = re.compile(r"^((?:19|20)\d{2}-\d{2}-\d{2})$")
+
+MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august",
+     "september", "october", "november", "december"], start=1)}
+
+
+def _month_end(year: int, month: int) -> date:
+    nxt = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+    return date.fromordinal(nxt.toordinal() - 1)
 
 
 def parse(period: str, today: date | None = None) -> Window:
@@ -55,6 +67,23 @@ def parse(period: str, today: date | None = None) -> Window:
         else:
             start = _shift_months(today, -12 * n)
         return Window(start=start, end=today, label=f"last {n} {unit}{'' if n == 1 else 's'}")
+
+    if m := _MONTH_YEAR.match(raw):
+        name, year = m.group(1), int(m.group(2))
+        for full, number in MONTHS.items():
+            if full.startswith(name[:3]) and name in full:
+                return Window(start=date(year, number, 1), end=_month_end(year, number),
+                              label=f"{full.title()} {year}")
+        raise UnparsedPeriod(f"unknown month: {name!r}")
+
+    if m := _QUARTER.match(raw):
+        q, year = int(m.group(1)), int(m.group(2))
+        first = 3 * (q - 1) + 1
+        return Window(start=date(year, first, 1), end=_month_end(year, first + 2), label=f"Q{q} {year}")
+
+    if m := _DAY.match(raw):
+        day = date.fromisoformat(m.group(1))
+        return Window(start=day, end=day, label=day.isoformat())
 
     if m := _YEAR.match(raw):
         year = int(m.group(1))

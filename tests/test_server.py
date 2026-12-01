@@ -13,26 +13,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import edgar  # noqa: E402
+from src import federal_register  # noqa: E402
 from src.server import make_handler  # noqa: E402
 from src.service import FilingsService  # noqa: E402
 
 TODAY = date(2026, 11, 24)
-TICKERS = {"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."}}
-SUBMISSIONS = {"filings": {"recent": {"form": ["10-K"], "filingDate": ["2026-10-30"],
-                                      "primaryDocument": ["a.htm"],
-                                      "accessionNumber": ["0000320193-26-000001"],
-                                      "primaryDocDescription": ["Annual report"]}}}
+PAYLOAD = {"count": 1, "results": [{"title": "Notice of filing", "publication_date": "2026-11-20",
+                                    "html_url": "https://www.federalregister.gov/d/2026-1", "type": "Notice"}]}
 
 
 def fetch(url: str, timeout: float = 20.0):
-    if "company_tickers" in url:
-        return json.dumps(TICKERS).encode()
-    if "submissions" in url:
-        return json.dumps(SUBMISSIONS).encode()
-    if "search-index" in url:
-        return json.dumps({"hits": {"total": {"value": 0}, "hits": []}}).encode()
-    raise edgar.UpstreamError("unexpected upstream")
+    if "federalregister.gov" in url:
+        return PAYLOAD
+    raise federal_register.UpstreamError("unexpected upstream")
 
 
 def start(tmp_path):

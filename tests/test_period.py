@@ -47,7 +47,16 @@ def test_window_contains_only_its_dates():
     assert not w.contains("not-a-date")
 
 
-@pytest.mark.parametrize("bad", ["", "recently", "last fortnight", "since tomorrow", "2025-12-31 to 2025-01-01"])
+def test_the_shapes_the_node_actually_asks(tmp_path=None):
+    assert parse("November 2026", today=TODAY).start == date(2026, 11, 1)
+    assert parse("November 2026", today=TODAY).end == date(2026, 11, 30)
+    q = parse("Q3 2023", today=TODAY)
+    assert (q.start, q.end) == (date(2023, 7, 1), date(2023, 9, 30))
+    day = parse("2026-10-21", today=TODAY)
+    assert (day.start, day.end) == (date(2026, 10, 21), date(2026, 10, 21))
+
+
+@pytest.mark.parametrize("bad", ["", "recently", "last fortnight", "since tomorrow", "2025-12-31 to 2025-01-01", "Smarch 2026"])
 def test_unparseable_periods_raise_instead_of_guessing(bad):
     with pytest.raises(UnparsedPeriod):
         parse(bad, today=TODAY)
