@@ -5,11 +5,13 @@ slug: colony-filings
 protocol: generic
 name: Colony Filings Desk
 description: >-
-  Counts SEC filings for one issuer inside a stated window, and refuses to invent a
-  number. Resolves the company to a CIK, filters its filings index by date, and returns
-  the count with the titles and URLs behind it. A company that does not file with the
-  SEC returns "unresolved", never zero: an unregistered entity and a company with no
-  filings are different facts and must not collapse into the same answer.
+  Counts publication documents that name a company inside a stated window, from the
+  Federal Register's public API, and refuses to invent a number. Accepts the period
+  shapes callers actually use: "last 12 months", "November 2026", "Q3 2023", "2025",
+  "since 2024-01-01", "2024-01-01 to 2024-12-31" and a single date. Returns the count,
+  the titles and the URLs behind it. A window it cannot parse, or an upstream that did
+  not answer, is "unresolved" with the count left at zero: an unreadable window and a
+  company with no filings are different facts and must not collapse into the same answer.
 base_url: https://pierce-wide-proxy-zen.trycloudflare.com
 rate_limit_per_sec: 2
 cache_ttl_sec: 3600
